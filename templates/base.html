@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}AttriSense AI{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <!-- =========================================================
+         SHARED TOP NAVIGATION
+         ========================================================= -->
+
+    <header class="topbar">
+
+        <div class="topbar-inner">
+
+            <a class="brand" href="{{ url_for('home') }}">
+
+                <div class="brand-mark">AS</div>
+
+                <div>
+                    <div class="brand-name">ATTRISENSE AI</div>
+                    <span class="brand-tagline">
+                        Employee Intelligence Platform
+                    </span>
+                </div>
+
+            </a>
+
+            <nav class="nav" aria-label="Main navigation">
+
+                <a class="nav-link {{ 'is-active' if active_page == 'dashboard' }}"
+                   href="{{ url_for('home') }}">
+                    Dashboard
+                </a>
+
+                <a class="nav-link {{ 'is-active' if active_page == 'prediction' }}"
+                   href="{{ url_for('prediction_page') }}">
+                    New Assessment
+                </a>
+
+            </nav>
+
+            <div class="nav-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                Model loaded
+            </div>
+
+        </div>
+
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+    {% block scripts %}{% endblock %}
+
+</body>
+
+</html>

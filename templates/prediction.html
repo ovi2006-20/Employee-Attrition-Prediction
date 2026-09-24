@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+
+{% block title %}New Assessment | AttriSense AI{% endblock %}
+
+
+{#
+    Small macros so the four wizard steps stay readable.
+    Every input name matches a column the trained model expects.
+#}
+
+{% macro number_field(name, label, hint, min, max, placeholder="", step="1") %}
+    <div class="field">
+        <label for="field-{{ name }}">{{ label }}</label>
+
+        <input type="number"
+               id="field-{{ name }}"
+               name="{{ name }}"
+               min="{{ min }}"
+               max="{{ max }}"
+               step="{{ step }}"
+               placeholder="{{ placeholder }}"
+               required>
+
+        {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+    </div>
+{% endmacro %}
+
+
+{% macro select_field(name, label, hint, options, labels={}) %}
+    <div class="field">
+        <label for="field-{{ name }}">{{ label }}</label>
+
+        <select id="field-{{ name }}" name="{{ name }}" required>
+            <option value="">Select {{ label|lower }}</option>
+
+            {% for option in options %}
+                <option value="{{ option }}">
+                    {{ labels.get(option, option) }}
+                </option>
+            {% endfor %}
+        </select>
+
+        {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+    </div>
+{% endmacro %}
+
+
+{% macro rating_field(name, label, hint, options) %}
+    <div class="field full">
+        <fieldset style="border: none;">
+            <legend class="field-label">{{ label }}</legend>
+
+            <div class="rating-options">
+
+                {% for value, emoji, title in options %}
+                    <label class="option-card">
+                        <input type="radio"
+                               name="{{ name }}"
+                               value="{{ value }}"
+                               required>
+
+                        <span class="emoji" aria-hidden="true">{{ emoji }}</span>
+                        <span class="option-title">{{ title }}</span>
+                        <span class="option-note">{{ value }}</span>
+                    </label>
+                {% endfor %}
+
+            </div>
+
+            {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+        </fieldset>
+    </div>
+{% endmacro %}
+
+
+{% macro choice_field(name, label, hint, options) %}
+    <div class="field full">
+        <fieldset style="border: none;">
+            <legend class="field-label">{{ label }}</legend>
+
+            <div class="choice-options">
+
+                {% for value, emoji, title in options %}
+                    <label class="option-card">
+                        <input type="radio"
+                               name="{{ name }}"
+                               value="{{ value }}"
+                               required>
+
+                        <span class="emoji" aria-hidden="true">{{ emoji }}</span>
+                        <span class="option-title">{{ title }}</span>
+                    </label>
+                {% endfor %}
+
+            </div>
+
+            {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+        </fieldset>
+    </div>
+{% endmacro %}
+
+
+{% block content %}
+
+<main class="page page--narrow">
+
+    <div class="page-head">
+
+        <div>
+            <p class="eyebrow">Employee assessment</p>
+
+            <h1>Assess attrition risk</h1>
+
+            <p>
+                Enter the employee profile the trained model needs. All
+                30 fields below are model inputs — nothing is collected
+                for decoration.
+            </p>
+        </div>
+
+        <button type="button"
+                class="btn btn-ghost"
+                id="fillSample">
+            Fill with training averages
+        </button>
+
+    </div>
+
+
+    <!-- =========================================================
+         PROGRESS
+         ========================================================= -->
+
+    <div class="wizard-progress">
+
+        <div class="progress-top">
+            <strong id="progressLabel">Step 1 of 4 · Personal</strong>
+            <span id="progressPercent">25% complete</span>
+        </div>
+
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <ol class="steps" id="stepIndicators">
+
+            <li class="step is-active" data-step="1">
+                <span class="step-circle">1</span>
+                <span class="step-name">Personal</span>
+            </li>
+
+            <li class="step" data-step="2">
+                <span class="step-circle">2</span>
+                <span class="step-name">Career</span>
+            </li>
+
+            <li class="step" data-step="3">
+                <span class="step-circle">3</span>
+                <span class="step-name">Work &amp; Wellbeing</span>
+            </li>
+
+            <li class="step" data-step="4">
+                <span class="step-circle">4</span>
+                <span class="step-name">Review</span>
+            </li>
+
+        </ol>
+
+    </div>
+
+
+    <form id="assessmentForm"
+          novalidate
+          data-predict-url="{{ url_for('predict') }}"
+          data-sample='{{ sample_profile|tojson }}'>
+
+        <!-- =====================================================
+             STEP 1 - PERSONAL
+             ===================================================== -->
+
+        <section class="card form-step is-active" id="step1" data-step="1">
+
+            <div class="step-header">
+                <div class="step-icon" aria-hidden="true">👤</div>
+
+                <div>
+                    <h2>Personal profile</h2>
+                    <p>
+                        Basic demographics. The model uses these
+                        alongside job and wellbeing signals.
+                    </p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+
+                {{ number_field("Age", "Age", "Between 18 and 70.", 18, 70, "e.g. 34") }}
+
+                {{ select_field("Gender", "Gender", "", category_options["Gender"]) }}
+
+                {{ select_field("MaritalStatus", "Marital status", "", category_options["MaritalStatus"]) }}
+
+                {{ select_field(
+                    "Education",
+                    "Education level",
+                    "Coded 1–5 in the training data.",
+                    [1, 2, 3, 4, 5],
+                    {
+                        1: "1 · Below College",
+                        2: "2 · College",
+                        3: "3 · Bachelor",
+                        4: "4 · Master",
+                        5: "5 · Doctor"
+                    }
+                ) }}
+
+                {{ select_field("EducationField", "Education field", "", category_options["EducationField"]) }}
+
+                {{ number_field(
+                    "DistanceFromHome",
+                    "Distance from home",
+                    "Commute distance in km (training average: 9.4).",
+                    0, 100, "e.g. 8"
+                ) }}
+
+            </div>
+
+            <div class="form-actions">
+                <a class="btn btn-ghost" href="{{ url_for('home') }}">
+                    ← Dashboard
+                </a>
+
+                <button type="button" class="btn btn-primary" data-next="2">
+                    Continue →
+                </button>
+            </div>
+
+        </section>
+
+
+        <!-- =====================================================
+             STEP 2 - CAREER
+             ===================================================== -->
+
+        <section class="card form-step" id="step2" data-step="2">
+
+            <div class="step-header">
+                <div class="step-icon" aria-hidden="true">💼</div>
+
+                <div>
+                    <h2>Career &amp; tenure</h2>
+                    <p>
+                        Role and history. Tenure fields carry a lot of
+                        weight in this model.
+                    </p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+
+                {{ select_field("Department", "Department", "", category_options["Department"]) }}
+
+                {{ select_field("JobRole", "Job role", "", category_options["JobRole"]) }}
+
+                {{ select_field(
+                    "JobLevel",
+                    "Job level",
+                    "1 is most junior, 5 most senior.",
+                    [1, 2, 3, 4, 5]
+                ) }}
+
+                {{ number_field(
+                    "TotalWorkingYears",
+                    "Total working years",
+                    "Whole career, all employers.",
+                    0, 50, "e.g. 11"
+                ) }}
+
+                {{ number_field("YearsAtCompany", "Years at company", "", 0, 50, "e.g. 7") }}
+
+                {{ number_field("YearsInCurrentRole", "Years in current role", "", 0, 50, "e.g. 4") }}
+
+                {{ number_field(
+                    "YearsSinceLastPromotion",
+                    "Years since last promotion",
+                    "Enter 0 if promoted this year.",
+                    0, 50, "e.g. 2"
+                ) }}
+
+                {{ number_field("YearsWithCurrManager", "Years with current manager", "", 0, 50, "e.g. 4") }}
+
+                {{ number_field(
+                    "NumCompaniesWorked",
+                    "Previous companies worked",
+                    "Number of employers before this one.",
+                    0, 20, "e.g. 2"
+                ) }}
+
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-ghost" data-next="1">
+                    ← Back
+                </button>
+
+                <button type="button" class="btn btn-primary" data-next="3">
+                    Continue →
+                </button>
+            </div>
+
+        </section>
+
+
+        <!-- =====================================================
+             STEP 3 - WORK & WELLBEING
+             ===================================================== -->
+
+        <section class="card form-step" id="step3" data-step="3">
+
+            <div class="step-header">
+                <div class="step-icon" aria-hidden="true">🧠</div>
+
+                <div>
+                    <h2>Work &amp; wellbeing</h2>
+                    <p>
+                        Environment, satisfaction and compensation. Each
+                        panel can be opened and closed — all fields are
+                        still required.
+                    </p>
+                </div>
+            </div>
+
+            <div class="accordion" id="accordion">
+
+                <!-- WORK ENVIRONMENT -->
+                <div class="accordion-item is-open">
+
+                    <button type="button" class="accordion-header">
+                        <span>💼 Work environment</span>
+                        <span class="accordion-arrow" aria-hidden="true">▼</span>
+                    </button>
+
+                    <div class="accordion-body">
+                        <div class="form-grid">
+
+                            {{ choice_field(
+                                "BusinessTravel",
+                                "How often does the employee travel for work?",
+                                "",
+                                [
+                                    ("Non-Travel", "🏠", "No travel"),
+                                    ("Travel_Rarely", "🧳", "Travels rarely"),
+                                    ("Travel_Frequently", "✈️", "Travels frequently")
+                                ]
+                            ) }}
+
+                            {{ choice_field(
+                                "OverTime",
+                                "Does the employee work overtime?",
+                                "One of the strongest signals in this model.",
+                                [
+                                    ("No", "🌿", "No overtime"),
+                                    ("Yes", "⚡", "Works overtime")
+                                ]
+                            ) }}
+
+                            {{ rating_field(
+                                "JobInvolvement",
+                                "How involved is the employee in their job?",
+                                "",
+                                [
+                                    (1, "💤", "Low"),
+                                    (2, "😐", "Medium"),
+                                    (3, "🔥", "High"),
+                                    (4, "🚀", "Very high")
+                                ]
+                            ) }}
+
+                            {{ rating_field(
+                                "WorkLifeBalance",
+                                "How balanced are work and personal life?",
+                                "",
+                                [
+                                    (1, "😣", "Bad"),
+                                    (2, "😕", "Good"),
+                                    (3, "🙂", "Better"),
+                                    (4, "🌿", "Best")
+                                ]
+                            ) }}
+
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <!-- SATISFACTION -->
+                <div class="accordion-item">
+
+                    <button type="button" class="accordion-header">
+                        <span>😊 Satisfaction &amp; development</span>
+                        <span class="accordion-arrow" aria-hidden="true">▼</span>
+                    </button>
+
+                    <div class="accordion-body">
+                        <div class="form-grid">
+
+                            {{ rating_field(
+                                "JobSatisfaction",
+                                "How satisfied is the employee with their job?",
+                                "",
+                                [
+                                    (1, "😞", "Low"),
+                                    (2, "🙁", "Medium"),
+                                    (3, "🙂", "High"),
+                                    (4, "🤩", "Very high")
+                                ]
+                            ) }}
+
+                            {{ rating_field(
+                                "EnvironmentSatisfaction",
+                                "How satisfied are they with the work environment?",
+                                "",
+                                [
+                                    (1, "😞", "Low"),
+                                    (2, "🙁", "Medium"),
+                                    (3, "🙂", "High"),
+                                    (4, "🤩", "Very high")
+                                ]
+                            ) }}
+
+                            {{ rating_field(
+                                "RelationshipSatisfaction",
+                                "How satisfied are they with workplace relationships?",
+                                "",
+                                [
+                                    (1, "💔", "Low"),
+                                    (2, "😐", "Medium"),
+                                    (3, "🙂", "High"),
+                                    (4, "❤️", "Very high")
+                                ]
+                            ) }}
+
+                            {{ number_field(
+                                "TrainingTimesLastYear",
+                                "Training sessions last year",
+                                "Training average in the data: 2.8.",
+                                0, 10, "e.g. 3"
+                            ) }}
+
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <!-- COMPENSATION -->
+                <div class="accordion-item">
+
+                    <button type="button" class="accordion-header">
+                        <span>💰 Compensation &amp; performance</span>
+                        <span class="accordion-arrow" aria-hidden="true">▼</span>
+                    </button>
+
+                    <div class="accordion-body">
+                        <div class="form-grid">
+
+                            {{ number_field(
+                                "MonthlyIncome",
+                                "Monthly income",
+                                "Training average: 6,544.",
+                                0, 100000, "e.g. 6500"
+                            ) }}
+
+                            {{ number_field(
+                                "DailyRate",
+                                "Daily rate",
+                                "Billing rate field from the dataset (0–2000).",
+                                0, 2000, "e.g. 800"
+                            ) }}
+
+                            {{ number_field(
+                                "HourlyRate",
+                                "Hourly rate",
+                                "Dataset field (0–200).",
+                                0, 200, "e.g. 65"
+                            ) }}
+
+                            {{ number_field(
+                                "MonthlyRate",
+                                "Monthly rate",
+                                "Dataset field, separate from income.",
+                                0, 100000, "e.g. 14400"
+                            ) }}
+
+                            {{ number_field(
+                                "PercentSalaryHike",
+                                "Last salary hike (%)",
+                                "Training average: 15.2%.",
+                                0, 100, "e.g. 15"
+                            ) }}
+
+                            {{ select_field(
+                                "StockOptionLevel",
+                                "Stock option level",
+                                "0 means no stock options.",
+                                [0, 1, 2, 3]
+                            ) }}
+
+                            {{ rating_field(
+                                "PerformanceRating",
+                                "Most recent performance rating",
+                                "The training data only contains ratings 3 and 4.",
+                                [
+                                    (1, "⭐", "Low"),
+                                    (2, "⭐⭐", "Good"),
+                                    (3, "⭐⭐⭐", "Excellent"),
+                                    (4, "🏆", "Outstanding")
+                                ]
+                            ) }}
+
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-ghost" data-next="2">
+                    ← Back
+                </button>
+
+                <button type="button" class="btn btn-primary" data-next="4">
+                    Review →
+                </button>
+            </div>
+
+        </section>
+
+
+        <!-- =====================================================
+             STEP 4 - REVIEW
+             ===================================================== -->
+
+        <section class="card form-step" id="step4" data-step="4">
+
+            <div class="step-header">
+                <div class="step-icon" aria-hidden="true">✅</div>
+
+                <div>
+                    <h2>Review &amp; analyse</h2>
+                    <p>
+                        Check the profile below, then send it to the
+                        trained model.
+                    </p>
+                </div>
+            </div>
+
+            <div id="reviewPanels">
+                <!-- Filled by static/script.js from the form values -->
+            </div>
+
+            <div class="form-error" id="formError" role="alert">
+                <span aria-hidden="true">⚠️</span>
+                <span id="formErrorText"></span>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-ghost" data-next="3">
+                    ← Back
+                </button>
+
+                <button type="submit" class="btn btn-accent" id="submitButton">
+                    Analyse attrition risk
+                </button>
+            </div>
+
+        </section>
+
+    </form>
+
+</main>
+
+{% endblock %}

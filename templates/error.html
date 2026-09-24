@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}{{ code }} | AttriSense AI{% endblock %}
+
+{% block content %}
+
+<main class="page page--narrow">
+
+    <div class="message-page">
+
+        <div class="code">{{ code }}</div>
+
+        <h1>Something needs your attention</h1>
+
+        <p>{{ message }}</p>
+
+        <a class="btn btn-primary" href="{{ url_for('home') }}">
+            Back to dashboard
+        </a>
+
+    </div>
+
+</main>
+
+{% endblock %}

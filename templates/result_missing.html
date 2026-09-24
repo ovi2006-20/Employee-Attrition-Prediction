@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment not available | AttriSense AI{% endblock %}
+
+{% block content %}
+
+<main class="page page--narrow">
+
+    <div class="message-page">
+
+        <div class="code">404</div>
+
+        <h1>That assessment is no longer available</h1>
+
+        <p>
+            Results are kept in memory while the application is running,
+            so they are cleared when Flask restarts. Run the assessment
+            again to get a fresh prediction from the model.
+        </p>
+
+        <a class="btn btn-accent" href="{{ url_for('prediction_page') }}">
+            Start a new assessment
+        </a>
+
+    </div>
+
+</main>
+
+{% endblock %}

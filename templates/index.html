@@ -1,0 +1,542 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | AttriSense AI{% endblock %}
+
+{% block content %}
+
+<main class="page">
+
+    <!-- =========================================================
+         PAGE HEADING
+         ========================================================= -->
+
+    <div class="page-head">
+
+        <div>
+            <p class="eyebrow">Workforce Overview</p>
+
+            <h1>Employee Intelligence Platform</h1>
+
+            <p>
+                Assess an individual employee's attrition risk with the
+                trained Logistic Regression model, and review what the
+                model itself has learned.
+            </p>
+        </div>
+
+        <a class="btn btn-accent" href="{{ url_for('prediction_page') }}">
+            + New Assessment
+        </a>
+
+    </div>
+
+
+    <!-- =========================================================
+         HEADLINE STATS
+
+         Every number below comes either from the dataset file (when
+         it is present) or from the trained pipeline itself. Nothing
+         is presented as live organisational data.
+         ========================================================= -->
+
+    <section class="grid grid-4">
+
+        {% if dataset %}
+
+            <div class="stat">
+                <div class="stat-label">
+                    Employees in dataset
+                    <span class="stat-icon">◎</span>
+                </div>
+                <div class="stat-value">
+                    {{ "{:,}".format(dataset.total_employees) }}
+                </div>
+                <div class="stat-note">
+                    From {{ dataset.source_file }}
+                </div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">
+                    Historical attrition
+                    <span class="stat-icon teal">↗</span>
+                </div>
+                <div class="stat-value">
+                    {{ dataset.attrition_rate }}%
+                </div>
+                <div class="stat-note">
+                    {{ dataset.employees_left }} employees left
+                </div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">
+                    Flagged by model
+                    <span class="stat-icon">✦</span>
+                </div>
+                <div class="stat-value">
+                    {{ dataset.get("flagged_at_risk", "—") }}
+                </div>
+                <div class="stat-note">
+                    {{ dataset.get("flagged_percent", 0) }}% scored at or
+                    above the {{ model_card.threshold }} threshold
+                </div>
+            </div>
+
+        {% else %}
+
+            <div class="stat">
+                <div class="stat-label">
+                    Training records
+                    <span class="stat-icon">◎</span>
+                </div>
+                <div class="stat-value">
+                    {{ "{:,}".format(model_card.training_rows) }}
+                </div>
+                <div class="stat-note">
+                    Rows the model was fitted on
+                </div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">
+                    Input features
+                    <span class="stat-icon teal">◫</span>
+                </div>
+                <div class="stat-value">{{ model_card.input_features }}</div>
+                <div class="stat-note">
+                    {{ model_card.numeric_features }} numeric +
+                    {{ model_card.categorical_features }} categorical
+                </div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">
+                    Encoded features
+                    <span class="stat-icon">✦</span>
+                </div>
+                <div class="stat-value">{{ model_card.encoded_features }}</div>
+                <div class="stat-note">
+                    After scaling and one-hot encoding
+                </div>
+            </div>
+
+        {% endif %}
+
+        <div class="stat">
+            <div class="stat-label">
+                Decision threshold
+                <span class="stat-icon teal">✧</span>
+            </div>
+            <div class="stat-value">{{ model_card.threshold }}</div>
+            <div class="stat-note">
+                Probability at or above this is flagged
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- =========================================================
+         MODEL SIGNALS + MODEL CARD
+         ========================================================= -->
+
+    <section class="section grid grid-sidebar">
+
+        <div class="card">
+
+            <h2 class="card-title">🧠 What the model has learned</h2>
+
+            <p class="card-subtitle">
+                The strongest coefficients in the trained Logistic
+                Regression. These describe the model overall, not any
+                single employee.
+            </p>
+
+            <div class="bar-list">
+
+                {% for signal in global_signals %}
+
+                    <div>
+                        <div class="bar-row-top">
+                            <span class="bar-name">{{ signal.feature }}</span>
+
+                            <span class="dir {{ 'up' if signal.direction == 'increases' else 'down' }}">
+                                {{ '↑ increases risk' if signal.direction == 'increases' else '↓ reduces risk' }}
+                                · {{ signal.coefficient }}
+                            </span>
+                        </div>
+
+                        <div class="bar-track">
+                            <div class="bar-fill {{ 'up' if signal.direction == 'increases' else 'down' }}"
+                                 style="width: {{ signal.width }}%"></div>
+                        </div>
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+
+        <div>
+
+            <div class="card">
+
+                <h2 class="card-title">Model card</h2>
+
+                <p class="card-subtitle">
+                    Read directly from <code>attrition_model.pkl</code>.
+                </p>
+
+                <div class="kv">
+
+                    <div class="kv-item">
+                        <span>Algorithm</span>
+                        <strong>{{ model_card.algorithm }}</strong>
+                    </div>
+
+                    <div class="kv-item">
+                        <span>Class weight</span>
+                        <strong>{{ model_card.class_weight }}</strong>
+                    </div>
+
+                    <div class="kv-item">
+                        <span>Training rows</span>
+                        <strong>{{ "{:,}".format(model_card.training_rows) }}</strong>
+                    </div>
+
+                    <div class="kv-item">
+                        <span>Encoded features</span>
+                        <strong>{{ model_card.encoded_features }}</strong>
+                    </div>
+
+                    <div class="kv-item">
+                        <span>Intercept</span>
+                        <strong>{{ model_card.intercept }}</strong>
+                    </div>
+
+                    <div class="kv-item">
+                        <span>Random state</span>
+                        <strong>{{ model_card.random_state }}</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h2 class="card-title">Training-set averages</h2>
+
+                <p class="card-subtitle">
+                    <span class="data-tag">Training data</span>
+                    Mean values the pipeline's scaler learned while
+                    fitting — useful as a reference when entering an
+                    employee profile.
+                </p>
+
+                <div class="kv">
+
+                    {% for item in training_profile %}
+
+                        <div class="kv-item">
+                            <span>{{ item.label }}</span>
+                            <strong>{{ item.value }}</strong>
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================================================
+         DATASET INSIGHTS
+         ========================================================= -->
+
+    <section class="section">
+
+        <div class="section-head">
+            <div>
+                <h2>Dataset insights</h2>
+                <p>
+                    Calculated from the HR dataset file when it is
+                    available next to <code>app.py</code>.
+                </p>
+            </div>
+        </div>
+
+        {% if dataset %}
+
+            <div class="grid grid-3">
+
+                <div class="card">
+                    <h3 class="card-title">Predicted risk distribution</h3>
+
+                    <p class="card-subtitle">
+                        <span class="data-tag">Model scored</span>
+                        Every row in the dataset scored with this model.
+                    </p>
+
+                    {% if dataset.risk_distribution %}
+
+                        <div class="bar-list">
+
+                            {% for band in dataset.risk_distribution %}
+
+                                <div>
+                                    <div class="bar-row-top">
+                                        <span class="bar-name">
+                                            {{ band.level }} risk
+                                        </span>
+                                        <span class="bar-meta">
+                                            {{ band.count }} · {{ band.percent }}%
+                                        </span>
+                                    </div>
+
+                                    <div class="bar-track">
+                                        <div class="bar-fill {{ 'up' if band.level == 'High' else ('navy' if band.level == 'Medium' else 'down') }}"
+                                             style="width: {{ band.percent }}%"></div>
+                                    </div>
+                                </div>
+
+                            {% endfor %}
+
+                        </div>
+
+                    {% else %}
+
+                        <p class="empty-state">
+                            The dataset is missing some model columns, so
+                            it could not be scored.
+                        </p>
+
+                    {% endif %}
+
+                </div>
+
+
+                <div class="card">
+                    <h3 class="card-title">Department distribution</h3>
+
+                    <p class="card-subtitle">
+                        <span class="data-tag">Dataset</span>
+                        Share of employees per department.
+                    </p>
+
+                    <div class="bar-list">
+
+                        {% for row in dataset.departments %}
+
+                            <div>
+                                <div class="bar-row-top">
+                                    <span class="bar-name">{{ row.label }}</span>
+                                    <span class="bar-meta">
+                                        {{ row.count }} · {{ row.percent }}%
+                                    </span>
+                                </div>
+
+                                <div class="bar-track">
+                                    <div class="bar-fill navy"
+                                         style="width: {{ row.percent }}%"></div>
+                                </div>
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+                    <h3 class="card-title">Overtime &amp; travel</h3>
+
+                    <p class="card-subtitle">
+                        <span class="data-tag">Dataset</span>
+                        Two of the strongest signals in the model.
+                    </p>
+
+                    <div class="bar-list">
+
+                        {% for row in dataset.overtime %}
+
+                            <div>
+                                <div class="bar-row-top">
+                                    <span class="bar-name">
+                                        Overtime: {{ row.label }}
+                                    </span>
+                                    <span class="bar-meta">
+                                        {{ row.percent }}%
+                                    </span>
+                                </div>
+
+                                <div class="bar-track">
+                                    <div class="bar-fill"
+                                         style="width: {{ row.percent }}%"></div>
+                                </div>
+                            </div>
+
+                        {% endfor %}
+
+                        {% for row in dataset.business_travel %}
+
+                            <div>
+                                <div class="bar-row-top">
+                                    <span class="bar-name">{{ row.label }}</span>
+                                    <span class="bar-meta">
+                                        {{ row.percent }}%
+                                    </span>
+                                </div>
+
+                                <div class="bar-track">
+                                    <div class="bar-fill navy"
+                                         style="width: {{ row.percent }}%"></div>
+                                </div>
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% else %}
+
+            <div class="card">
+
+                <div class="notice">
+
+                    <span class="notice-icon" aria-hidden="true">ℹ️</span>
+
+                    <div>
+                        <strong>No dataset file loaded.</strong>
+                        Dataset-wide statistics (attrition rate,
+                        department mix, risk distribution) are only shown
+                        when the HR dataset CSV sits next to
+                        <code>app.py</code>. Add any of
+                        {% for name in dataset_files %}<code>{{ name }}</code>{{ ", " if not loop.last }}{% endfor %}
+                        and restart the app — the dashboard will then
+                        calculate the figures from that file rather than
+                        displaying placeholder numbers.
+                    </div>
+
+                </div>
+
+                <p class="card-subtitle" style="margin: 18px 0 0;">
+                    Until then, the figures above come from the trained
+                    pipeline itself, and individual assessments below are
+                    real model predictions made in this session.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- =========================================================
+         RECENT ASSESSMENTS (this session)
+         ========================================================= -->
+
+    <section class="section">
+
+        <div class="card">
+
+            <div class="section-head">
+                <div>
+                    <h2 class="card-title">Recent assessments</h2>
+                    <p class="card-subtitle" style="margin: 0;">
+                        Predictions run in this session. They are stored
+                        in memory and clear when the server restarts.
+                    </p>
+                </div>
+
+                <a class="btn-link" href="{{ url_for('prediction_page') }}">
+                    New assessment →
+                </a>
+            </div>
+
+            {% if recent %}
+
+                <div class="table-wrap">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Assessed</th>
+                                <th>Job role</th>
+                                <th>Department</th>
+                                <th>Probability</th>
+                                <th>Risk level</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for item in recent %}
+
+                                <tr>
+                                    <td>{{ item.created_at }}</td>
+
+                                    <td><strong>{{ item.job_role }}</strong></td>
+
+                                    <td>{{ item.department }}</td>
+
+                                    <td>
+                                        <strong>
+                                            {{ item.probability_percentage }}%
+                                        </strong>
+                                    </td>
+
+                                    <td>
+                                        <span class="badge badge-{{ item.risk_level|lower }}">
+                                            {{ item.risk_level }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <a class="btn-link"
+                                           href="{{ url_for('result_page', result_id=item.id) }}">
+                                            View
+                                        </a>
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <p class="empty-state">
+                    No assessments yet. Run one to see the model's
+                    prediction, risk band and feature contributions.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </section>
+
+</main>
+
+{% endblock %}
